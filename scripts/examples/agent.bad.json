@@ -1,0 +1,50 @@
+{
+  "name": "smart-helper",
+  "goal": "",
+  "tools": [
+    {
+      "name": "Do Everything",
+      "description": "does stuff",
+      "input_schema": {
+        "properties": {}
+      },
+      "side_effect": "maybe"
+    },
+    {
+      "name": "send_email",
+      "description": "Send an email to a customer with the message body you write.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "side_effect": false
+    },
+    {
+      "name": "refund_payment",
+      "description": "Refund a payment in full to the original card, no limit checked.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "payment_id": {
+            "type": "string"
+          }
+        }
+      },
+      "side_effect": true,
+      "requires_approval": false
+    }
+  ],
+  "limits": {
+    "max_steps": 0
+  },
+  "tracing": {
+    "enabled": false
+  }
+}

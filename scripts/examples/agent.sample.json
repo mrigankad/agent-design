@@ -1,0 +1,159 @@
+{
+  "name": "invoice-dispute-triage",
+  "goal": "Read a customer invoice dispute, gather the facts, and either draft a reply for approval or escalate to a billing specialist.",
+  "pattern": "agent",
+  "reason_not_workflow": "The next lookup depends on what the previous record shows, so the path cannot be fixed in advance.",
+  "tools": [
+    {
+      "name": "lookup_invoice",
+      "description": "Fetch one invoice with line items, status and payments by invoice id. Use first. Do not use for search.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      },
+      "side_effect": false
+    },
+    {
+      "name": "search_contract_clauses",
+      "description": "Search the customer's signed contract for clauses matching a topic such as credits, late fees or renewal. Read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "topic"
+        ]
+      },
+      "side_effect": false
+    },
+    {
+      "name": "draft_reply",
+      "description": "Write a reply text for the customer based on the facts gathered. Produces text only, sends nothing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "facts"
+        ]
+      },
+      "side_effect": false
+    },
+    {
+      "name": "send_reply",
+      "description": "Send an approved reply to the customer's billing address. Only after a human approves the exact text.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "text"
+        ]
+      },
+      "side_effect": true,
+      "requires_approval": true
+    },
+    {
+      "name": "issue_credit_note",
+      "description": "Issue a credit note up to 500 USD against one invoice. Irreversible once issued.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "amount_usd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "amount_usd"
+        ]
+      },
+      "side_effect": true,
+      "requires_approval": true
+    },
+    {
+      "name": "escalate_to_human",
+      "description": "Create a handoff ticket for a billing specialist with a summary. Does not contact the customer.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ]
+      },
+      "side_effect": true,
+      "requires_approval": false
+    }
+  ],
+  "limits": {
+    "max_steps": 12,
+    "max_cost_usd": 0.4,
+    "max_seconds": 120
+  },
+  "stop_conditions": [
+    "Reply drafted and approved, then sent",
+    "Credit note issued within the 500 USD cap",
+    "Step limit or budget reached: escalate with the facts gathered",
+    "Any tool error twice in a row: escalate"
+  ],
+  "state": {
+    "within_run": "facts list and invoice record, kept in the run state",
+    "across_runs": "none; each dispute starts clean"
+  },
+  "errors": {
+    "retry": "one retry on timeout, 2 s backoff",
+    "fallback": "escalate_to_human with the error in the summary"
+  },
+  "tracing": {
+    "enabled": true,
+    "fields": [
+      "step",
+      "tool",
+      "args",
+      "result",
+      "tokens",
+      "cost",
+      "latency_ms",
+      "approval"
+    ]
+  },
+  "evals": {
+    "trajectory_set": "evals/dispute_trajectories.v2.jsonl",
+    "size": 60,
+    "scores_final_answer_only": false
+  }
+}
